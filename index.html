@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dart Game - Home</title>
+    <style>
+        /* Shared Styles for Arcade Feel */
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #1a2a6c, #b21f1f, #fdbb2d); /* Deep arcade gradient */
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 4rem;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px #fff, 0 0 20px #ff00de, 0 0 30px #ff00de;
+            margin-bottom: 50px;
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        .menu-container {
+            display: flex;
+            gap: 30px;
+        }
+
+        .game-btn {
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-decoration: none;
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            border: 3px solid #00d2ff;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.5);
+        }
+
+        .game-btn:hover {
+            transform: scale(1.1);
+            background: #00d2ff;
+            color: #000;
+            box-shadow: 0 0 30px rgba(0, 210, 255, 1);
+        }
+
+        .btn-b {
+            border-color: #ff9900;
+            box-shadow: 0 0 15px rgba(255, 153, 0, 0.5);
+        }
+
+        .btn-b:hover {
+            background: #ff9900;
+            box-shadow: 0 0 30px rgba(255, 153, 0, 1);
+        }
+
+        @keyframes pulse {
+            from { text-shadow: 0 0 10px #fff, 0 0 20px #ff00de; }
+            to { text-shadow: 0 0 20px #fff, 0 0 40px #ff00de, 0 0 60px #ff00de; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Dart Game</h1>
+
+    <div class="menu-container">
+        <a href="gameA.html" class="game-btn">Game A</a>
+        <a href="gameB.html" class="game-btn btn-b">Game B</a>
+    </div>
+
+</body>
+</html>

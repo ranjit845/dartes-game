@@ -1,0 +1,228 @@
+```html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Simple Darts</title>
+<style>
+  :root{
+    --bg:#071024;
+    --card:#0b1220;
+    --accent:#ffb86b;
+    --muted:#9fb0c8;
+    --board-size:min(86vmin,640px);
+  }
+  html,body{height:100%;margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,var(--bg),#04101a);color:#eaf4ff;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+  .wrap{width:100%;max-width:980px;display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+  .left{width:var(--board-size);display:flex;flex-direction:column;align-items:center;gap:12px}
+  .board-wrap{width:100%;aspect-ratio:1/1;position:relative;border-radius:50%;overflow:visible;display:flex;align-items:center;justify-content:center}
+  #board{width:100%;height:100%;object-fit:contain;border-radius:50%;cursor:crosshair;user-select:none;-webkit-user-drag:none;display:block}
+  .marker{position:absolute;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%) scale(.2);opacity:0;transition:transform .36s cubic-bezier(.2,.9,.3,1),opacity .36s;pointer-events:none;z-index:30}
+  .marker.show{transform:translate(-50%,-50%) scale(1);opacity:1}
+  .marker .dot{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff 0%,var(--accent) 30%,#ff6b6b 70%);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+  .dart{position:absolute;width:44px;height:18px;display:none;z-index:40;pointer-events:none}
+  .right{width:300px;display:flex;flex-direction:column;gap:10px}
+  h1{margin:0;font-size:20px;color:var(--accent)}
+  .score{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:rgba(255,255,255,0.01)}
+  .score .big{font-size:34px;color:var(--accent);font-weight:700}
+  .last{padding:10px;border-radius:8px;background:rgba(255,255,255,0.01);color:#eaf4ff;font-weight:600}
+  button{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--accent);padding:8px;border-radius:8px;cursor:pointer;font-weight:600}
+  .small{font-size:13px;color:var(--muted);background:transparent;border:1px dashed rgba(255,255,255,0.03)}
+  .footer{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+  @media (max-width:760px){.right{width:100%}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card left" role="main" aria-label="Dartboard area">
+      <div style="display:flex;align-items:center;gap:10px;width:100%;justify-content:space-between">
+        <h1>Simple Darts</h1>
+        <div style="color:var(--muted);font-size:13px">Tap or click the board</div>
+      </div>
+      <div class="board-wrap" id="boardWrap">
+        <img id="board" alt="Dartboard" />
+        <img id="dart" class="dart" alt="dart" />
+        <div id="marker" class="marker" aria-hidden="true"><div class="dot"></div></div>
+      </div>
+   
+
+    <div class="card right" role="complementary" aria-label="Score panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-size:13px;color:var(--muted)">Score</div>
+        <div style="font-size:13px;color:var(--muted)">Throws</div>
+      </div>
+      <div class="score" aria-live="polite">
+        <div class="big" id="score">501</div>
+        <div style="font-weight:700;color:#eaf4ff" id="count">0</div>
+      </div>
+      <div class="last" id="last">Ready</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="reset">Reset</button>
+        <button id="toggleDart" class="small">Dart Anim: On</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const config = {
+    boardImage: 'Gemini_Generated_Image_fw48sjfw48sjfw48.png',
+    dartImage: 'new-dart.png',
+    bullSound: 'Ah ah wow.mp3',
+    startingScore: 501,
+    geometry: {
+      bull: 0.05,
+      outerBull: 0.10,
+      tripleInner: 0.45,
+      tripleOuter: 0.50,
+      doubleInner: 0.80,
+      doubleOuter: 0.90
+    },
+    markerMs: 900
+  };
+
+  const board = document.getElementById('board');
+  const dart = document.getElementById('dart');
+  const marker = document.getElementById('marker');
+  const scoreEl = document.getElementById('score');
+  const countEl = document.getElementById('count');
+  const lastEl = document.getElementById('last');
+  const resetBtn = document.getElementById('reset');
+  const toggleDartBtn = document.getElementById('toggleDart');
+
+  let state = { score: config.startingScore, throws: 0, dartAnim: true, audioAllowed: false };
+
+  const SECTORS = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+
+  const bullAudio = new Audio(config.bullSound);
+  bullAudio.preload = 'auto';
+
+  board.src = config.boardImage;
+  dart.src = config.dartImage;
+
+  function getPointer(evt){
+    const rect = board.getBoundingClientRect();
+    const clientX = (evt.touches && evt.touches[0]) ? evt.touches[0].clientX : evt.clientX;
+    const clientY = (evt.touches && evt.touches[0]) ? evt.touches[0].clientY : evt.clientY;
+    const x = Math.max(rect.left, Math.min(clientX, rect.right));
+    const y = Math.max(rect.top, Math.min(clientY, rect.bottom));
+    const relX = x - rect.left;
+    const relY = y - rect.top;
+    const displayW = rect.width;
+    const displayH = rect.height;
+    const naturalW = board.naturalWidth || displayW;
+    const naturalH = board.naturalHeight || displayH;
+    const imgX = relX * (naturalW / displayW);
+    const imgY = relY * (naturalH / displayH);
+    return {clientX, clientY, relX, relY, imgX, imgY, rect, naturalW, naturalH};
+  }
+
+  function detect(imgX, imgY, naturalW, naturalH){
+    const cx = naturalW/2, cy = naturalH/2;
+    const dx = imgX - cx, dy = imgY - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const rnorm = dist / (Math.min(naturalW,naturalH)/2);
+    const g = config.geometry;
+    if(rnorm <= g.bull) return {type:'bull', points:50};
+    if(rnorm <= g.outerBull) return {type:'outer', points:25};
+    if(rnorm > g.doubleOuter) return {type:'miss', points:0};
+    let angle = Math.atan2(dy,dx) * 180 / Math.PI;
+    angle += 90;
+    if(angle < 0) angle += 360;
+    const idx = Math.floor(angle / (360/SECTORS.length)) % SECTORS.length;
+    const base = SECTORS[idx];
+    let mult = 1;
+    if(rnorm >= g.tripleInner && rnorm <= g.tripleOuter) mult = 3;
+    else if(rnorm >= g.doubleInner && rnorm <= g.doubleOuter) mult = 2;
+    return {type:'score', base, mult, points: base * mult};
+  }
+
+  function showMarker(relX, relY){
+    const wrap = board.getBoundingClientRect();
+    const left = wrap.left + relX - board.getBoundingClientRect().left;
+    const top = wrap.top + relY - board.getBoundingClientRect().top;
+    marker.style.left = `${relX}px`;
+    marker.style.top = `${relY}px`;
+    marker.classList.add('show');
+    clearTimeout(marker._t);
+    marker._t = setTimeout(()=> marker.classList.remove('show'), config.markerMs);
+  }
+
+  function animateDartTo(clientX, clientY){
+    if(!state.dartAnim) return Promise.resolve();
+    const wrap = board.getBoundingClientRect();
+    const startX = wrap.left - 80;
+    const startY = wrap.top + wrap.height * 0.18;
+    dart.style.display = 'block';
+    dart.style.left = `${startX - wrap.left}px`;
+    dart.style.top = `${startY - wrap.top}px`;
+    const angle = Math.atan2(clientY - startY, clientX - startX) * 180 / Math.PI;
+    dart.style.transform = `rotate(${angle}deg)`;
+    return new Promise(resolve=>{
+      const anim = dart.animate([
+        { transform: `translate(${startX - wrap.left}px, ${startY - wrap.top}px) rotate(${angle}deg)` },
+        { transform: `translate(${clientX - wrap.left}px, ${clientY - wrap.top}px) rotate(${angle}deg)` }
+      ], {duration:360, easing:'cubic-bezier(.2,.9,.3,1)'});
+      anim.onfinish = ()=>{ dart.style.display='none'; resolve(); };
+      setTimeout(()=>{ dart.style.display='none'; resolve(); }, 520);
+    });
+  }
+
+  async function throwHandler(evt){
+    state.audioAllowed = true;
+    if(evt.cancelable) evt.preventDefault();
+    const p = getPointer(evt);
+    const hit = detect(p.imgX, p.imgY, p.naturalW, p.naturalH);
+    await animateDartTo(p.clientX, p.clientY);
+    showMarker(p.relX, p.relY);
+    state.throws += 1;
+    state.score = Math.max(0, state.score - hit.points);
+    scoreEl.textContent = state.score;
+    countEl.textContent = state.throws;
+    if(hit.type === 'bull'){
+      lastEl.textContent = 'Bullseye! 50';
+      if(state.audioAllowed) { bullAudio.currentTime = 0; bullAudio.play().catch(()=>{}); }
+    } else if(hit.type === 'outer'){
+      lastEl.textContent = 'Outer Bull 25';
+    } else if(hit.type === 'miss'){
+      lastEl.textContent = 'Miss';
+    } else {
+      const label = (hit.mult === 3 ? 'Triple' : (hit.mult === 2 ? 'Double' : 'Single'));
+      lastEl.textContent = `${hit.mult>1 ? (hit.mult===2?'Double':'Triple') : 'Single'} ${hit.base} (${hit.points})`;
+    }
+  }
+
+  board.addEventListener('click', throwHandler, {passive:false});
+  board.addEventListener('touchstart', throwHandler, {passive:false});
+
+  resetBtn.addEventListener('click', ()=>{
+    state.score = config.startingScore;
+    state.throws = 0;
+    scoreEl.textContent = state.score;
+    countEl.textContent = state.throws;
+    lastEl.textContent = 'Ready';
+  });
+
+  toggleDartBtn.addEventListener('click', ()=>{
+    state.dartAnim = !state.dartAnim;
+    toggleDartBtn.textContent = `Dart Anim: ${state.dartAnim ? 'On' : 'Off'}`;
+  });
+
+  board.setAttribute('tabindex','0');
+  board.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter' || e.key === ' ') {
+      const r = board.getBoundingClientRect();
+      const fake = { clientX: r.left + r.width/2, clientY: r.top + r.height/2, preventDefault: ()=>{}, cancelable:false };
+      throwHandler(fake);
+    }
+  });
+
+  scoreEl.textContent = state.score;
+  countEl.textContent = state.throws;
+})();
+</script>
+</body>
+</html>
+```

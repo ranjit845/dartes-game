@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Audio Test</title>
+</head>
+<body>
+    <h1>Audio Test</h1>
+    <button onclick="playSound()">Click to Play Sound</button>
+    <p id="status">Ready</p>
+
+    <script>
+        function playSound() {
+            const audio = new Audio('ah_ah_wow.mp3');
+            audio.volume = 1;
+            audio.play().then(() => {
+                document.getElementById('status').textContent = 'Playing...';
+            }).catch(err => {
+                document.getElementById('status').textContent = 'Error: ' + err.message;
+            });
+        }
+    </script>
+</body>
+</html>
